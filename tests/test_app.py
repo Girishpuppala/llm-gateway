@@ -44,7 +44,7 @@ def body(provider="ollama", **extra):
 
 def test_health(monkeypatch):
     c = make_client(monkeypatch)
-    assert c.get("/health").json() == {"status": "ok"}
+    assert c.get("/health").json()["status"] == "ok"
 
 
 def test_chat_routes_to_provider(monkeypatch):

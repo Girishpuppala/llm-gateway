@@ -14,6 +14,11 @@ class Settings:
     ollama_model: str
     gateway_api_key: str | None  # if set, clients must send it in the X-API-Key header
     request_timeout: float
+    # Langfuse tracing (switched on only when both keys are set)
+    langfuse_public_key: str | None
+    langfuse_secret_key: str | None
+    langfuse_base_url: str
+    langfuse_environment: str
 
 
 def load_settings() -> Settings:
@@ -30,4 +35,8 @@ def load_settings() -> Settings:
         ollama_model=env("OLLAMA_MODEL", "llama3.2"),
         gateway_api_key=env("GATEWAY_API_KEY"),
         request_timeout=float(env("REQUEST_TIMEOUT", "120")),
+        langfuse_public_key=env("LANGFUSE_PUBLIC_KEY"),
+        langfuse_secret_key=env("LANGFUSE_SECRET_KEY"),
+        langfuse_base_url=env("LANGFUSE_BASE_URL") or env("LANGFUSE_HOST") or "https://cloud.langfuse.com",
+        langfuse_environment=env("LANGFUSE_TRACING_ENVIRONMENT", "development"),
     )

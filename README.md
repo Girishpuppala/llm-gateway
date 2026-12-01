@@ -14,7 +14,7 @@ client ──► POST /chat {"provider": "anthropic", ...}
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/health` | Returns `{"status": "ok"}` |
+| GET | `/health` | Returns `{"status": "ok", "tracing": true/false}` |
 | GET | `/providers` | Lists the configured providers and their default models |
 | POST | `/chat` | Sends messages to the provider you choose |
 | GET | `/docs` | Interactive API docs where you can try requests |
@@ -96,6 +96,38 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8000/chat -ContentType "app
 
 If you set `GATEWAY_API_KEY` in `.env`, add `-Headers @{"X-API-Key"="your-key"}`.
 
+## Tracing with Langfuse
+
+Every `/chat` request can be recorded in [Langfuse](https://langfuse.com) so you can see each conversation, which model answered, how long it took, how many tokens it used and what it cost.
+
+**Turn it on:** create a project in Langfuse, go to **Settings → API Keys**, and add the keys to `.env`:
+
+```
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://us.cloud.langfuse.com
+```
+
+Then restart with `docker compose up -d --build`. `GET /health` shows `"tracing": true` when it's on. With no keys, tracing stays off and nothing changes.
+
+**What one trace contains:**
+
+```
+handle-chat-request   span: the conversation in, the reply out, request ID, provider
+└── generate-response generation: model, token usage and cost (Claude's thinking in metadata)
+```
+
+**Optional headers** to group and filter traces:
+
+| Header | Shows in Langfuse as | Use it for |
+| --- | --- | --- |
+| `X-User-Id` | User | Cost and usage per user |
+| `X-Session-Id` | Session | All turns of one conversation together |
+
+Each response also returns an `X-Request-Id` header that matches the `request_id` in the trace, so you can find the trace for any request.
+
+How it works: OpenAI and Ollama calls go through Langfuse's drop-in OpenAI client. Claude calls are recorded as a generation in `app/tracing.py`. Only Langfuse's own spans are exported, so each model call appears once.
+
 ## Everyday commands
 
 | Task | Command |
@@ -138,8 +170,10 @@ app/
   providers.py   one adapter per provider
   schemas.py     request/response models
   config.py      settings from environment variables
+  tracing.py     Langfuse tracing (on when keys are set)
 tests/
   test_app.py    tests with fake providers
+  test_tracing.py checks the traces sent to Langfuse
 Dockerfile
 docker-compose.yml
 .env.example
